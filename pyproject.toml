@@ -59,6 +59,7 @@ ignore = ["PLR2004", "PLR0913"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLC0415"]
 "benchmarks/*" = ["E402", "PLC0415"]
+"evolab/*" = ["PLR0912", "PLR0914", "PLR0915", "PLR0917"]
 "src/brseek/analysis.py" = ["SIM905"]  # word lists read best as one string split on spaces
 
 [tool.mypy]

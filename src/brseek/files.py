@@ -79,7 +79,8 @@ def passages(text: str, name: str) -> Iterator[Document]:
 def rows(text: str, name: str, suffix: str) -> Iterator[Document]:
     """One document per row. The text is the ``text`` field, or every field when there is none."""
     if suffix == ".jsonl":
-        records = [json.loads(line) for line in text.splitlines() if line.strip()]
+        # Not splitlines(): it also breaks at separators that JSON allows inside strings
+        records = [json.loads(line) for line in text.split("\n") if line.strip()]
     else:
         first = text.split("\n", 1)[0]
         delimiter = ";" if first.count(";") > first.count(",") else ","

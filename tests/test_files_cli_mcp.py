@@ -67,6 +67,12 @@ def test_rows_and_encodings(folder: Path) -> None:
     assert documents["antigo.txt:1"].text == "Promoção de verão"
 
 
+def test_json_lines_may_hold_unicode_separators(tmp_path: Path) -> None:
+    text = "linha\u2028separada"
+    (tmp_path / "x.jsonl").write_text(json.dumps({"text": text}, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert [d.text for d in read_documents([tmp_path])] == [text]
+
+
 def test_a_bad_line_says_where(tmp_path: Path) -> None:
     (tmp_path / "x.jsonl").write_text("[1]\n", encoding="utf-8")
     with pytest.raises(ValueError, match="line 1"):

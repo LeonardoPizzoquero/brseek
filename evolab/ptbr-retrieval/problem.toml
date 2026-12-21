@@ -1,0 +1,6 @@
+name = "ptbr-retrieval"
+title = "Rank Brazilian Portuguese documents for a query, without a model"
+summary = "Write class Engine(docs) with search(query) -> best document numbers. Score = mean nDCG@10 over six judged collections. Beat brseek."
+direction = "maximize"
+timeout_s = 600
+context = ["../../src/brseek/analysis.py", "../../src/brseek/index.py"]
