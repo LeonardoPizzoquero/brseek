@@ -26,7 +26,7 @@ def search_files(query: str, paths: list[str], k: int = 5) -> dict[str, Any]:
 
     Write the query in plain Portuguese: inflections and accents are handled ("cancelar compras"
     finds "cancelamento da compra"), but synonyms are not, so try other words if nothing fits.
-    Each result has an id (file:line), the text, a score up to 2.0, the query words it matched
+    Each result has an id (file:line), the text, a score to compare them, the query words it matched
     and the ones that are only similar."""
     return _results(open_index(paths), query, k)
 

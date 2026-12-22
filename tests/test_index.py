@@ -1,14 +1,13 @@
 """Ranking, explanations and saved indexes."""
 
 import json
-import math
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from brseek import Document, Index
-from brseek.index import K1, B
+from brseek.bm25 import PASSAGE
 
 HELP = [
     "Prazo para o cancelamento da compra: sete dias após a entrega.",
@@ -40,7 +39,7 @@ def test_pieces_survive_typos_and_compounds() -> None:
 def test_hits_say_what_matched() -> None:
     hit = Index.from_texts(HELP).search("cancelar compra urgente")[0]
     assert hit.matched == ("cancelar", "compra")
-    assert 0 < hit.score <= 2
+    assert hit.score > 0
 
 
 def test_nothing_in_common_is_not_a_result() -> None:
@@ -67,17 +66,44 @@ def test_records() -> None:
     assert [d.id for d in index.documents] == ["7", "1"]
 
 
-def test_scores_are_bm25() -> None:
-    """One word that is its own stem and one piece, so both views can be checked by hand."""
-    index = Index.from_texts(["sol sol mar", "sol", "mar mar"])
-    scores = index._stems.scores(["sol"])
+def test_long_documents_are_judged_by_their_best_passage() -> None:
+    filler = " ".join(f"palavra{i}" for i in range(PASSAGE))
+    scattered = f"multa {filler} atraso {filler} contrato"
+    together = f"{filler} {filler} multa por atraso no contrato"
+    index = Index.from_texts([scattered, together, "frete"])
+    assert ids(index, "multa por atraso no contrato")[0] == "1"
 
-    def bm25(count: int, length: int) -> float:
-        idf = math.log(1 + (3 - 2 + 0.5) / (2 + 0.5))
-        return idf * count * (K1 + 1) / (count + K1 * (1 - B + B * length / 2))
 
-    assert scores[0] / scores[1] == pytest.approx(bm25(2, 3) / bm25(1, 1))
-    assert max(scores.values()) == 1.0
+def test_the_first_long_document_can_come_last() -> None:
+    long = " ".join(f"termo{i}" for i in range(2 * PASSAGE))
+    one = Index.from_texts([*HELP, long])
+    other = Index.from_texts([long, *HELP])
+    for query in ("cancelar compras", "termo7 termo8"):
+        assert one.search(query)[0].document.text == other.search(query)[0].document.text
+        assert one.search(query)[0].score == pytest.approx(other.search(query)[0].score)
+
+
+def test_words_next_to_each_other_win() -> None:
+    index = Index.from_texts(
+        ["nota sobre o prazo da entrega e a cobrança fiscal", "cobrança e entrega no prazo da nota fiscal"]
+    )
+    assert ids(index, "nota fiscal")[0] == "1"
+
+
+def test_asking_words_do_not_decide() -> None:
+    index = Index.from_texts(
+        ["Gostaria de saber mais? Queria ajudar, explique.", "Imposto de renda: isenção."]
+    )
+    assert ids(index, "gostaria de saber se posso ter isenção")[0] == "1"
+
+
+def test_feedback_reorders_but_adds_nothing() -> None:
+    texts = [f"dengue mosquito sintomas {i}" for i in range(8)]
+    texts += ["dengue orçamento", "dengue mosquito", *(f"assunto{i} mosquito" for i in range(6))]
+    index = Index.from_texts([*texts, *(f"outro tema{i}" for i in range(40))])
+    found = ids(index, "dengue", 50)
+    assert len(found) == 10  # "assunto mosquito" shares nothing with the query
+    assert found.index("9") < found.index("8")
 
 
 def test_adding_after_a_search_updates_the_ranking() -> None:
@@ -89,7 +115,8 @@ def test_adding_after_a_search_updates_the_ranking() -> None:
 
 
 def test_a_saved_index_gives_the_same_results(tmp_path: Path) -> None:
-    index = Index([Document(f"d{i}", t, "Ajuda") for i, t in enumerate(HELP)])
+    long = " ".join(f"termo{i} compra" for i in range(PASSAGE))
+    index = Index([Document(f"d{i}", t, "Ajuda") for i, t in enumerate([*HELP, long])])
     path = tmp_path / "ajuda.brseek"
     index.save(path)
     loaded = Index.load(path)

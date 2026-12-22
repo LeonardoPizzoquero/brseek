@@ -1,6 +1,6 @@
 [project]
 name = "brseek"
-version = "0.1.0"
+version = "0.2.0"
 description = "BM25 search for Brazilian Portuguese: stems plus pieces of words, no model and no dependencies. Library, CLI and MCP server."
 readme = "README.md"
 license = "MIT"
@@ -48,6 +48,7 @@ include = ["/src", "/tests", "/README.md", "/README.pt-BR.md", "/LICENSE", "/llm
 testpaths = ["tests"]
 
 [tool.ruff]
+extend-exclude = ["examples/evolab"]  # kept as the agent wrote them
 line-length = 110
 target-version = "py311"
 src = ["src", "tests"]
@@ -60,7 +61,7 @@ ignore = ["PLR2004", "PLR0913"]
 "tests/*" = ["PLC0415"]
 "benchmarks/*" = ["E402", "PLC0415"]
 "evolab/*" = ["PLR0912", "PLR0914", "PLR0915", "PLR0917"]
-"src/brseek/analysis.py" = ["SIM905"]  # word lists read best as one string split on spaces
+"src/brseek/{analysis,query}.py" = ["SIM905"]  # word lists read best as one string split on spaces
 
 [tool.mypy]
 python_version = "3.11"

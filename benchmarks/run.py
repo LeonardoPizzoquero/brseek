@@ -5,7 +5,7 @@
     python benchmarks/run.py --final         # Quati and the other half of JurisTCU
 
 The collections come from MTEB-BR (https://huggingface.co/MTEB-BR) and are downloaded to .data/,
-never committed. Every system uses the same BM25 code and parameters; only the terms change.
+never committed. The references use the BM25 code and parameters of brseek, with other terms.
 
 Development collections were used to choose the method. The final ones were not: see the README
 for when each was measured. JurisTCU is split in two by query, with the CRC-32 of the query id.
@@ -21,27 +21,45 @@ import random
 import sys
 import time
 import urllib.request
+from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from zlib import crc32
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from brseek.analysis import WORD, pieces, stem_term, words
-from brseek.index import _View
+from brseek import Document, Index
+from brseek.analysis import WORD, stem_term, words
+from brseek.bm25 import View
 
 DATA = Path(__file__).resolve().parents[1] / ".data"
 API = "https://huggingface.co/api/datasets/MTEB-BR/{name}/parquet"
 DEV = ("FaQuADIR", "FaqBacenRetrieval", "MedPTRetrieval", "BRTaxQAR", "JurisTCU")
 FINAL = ("Quati", "JurisTCU-final")
-Analyzer = Callable[[str], list[str]]
-SYSTEMS: dict[str, list[Analyzer]] = {
-    "BM25, plain words": [lambda t: WORD.findall(t.lower())],
-    "BM25, Snowball stems": [lambda t: [stem_term(w) for w in words(t)]],
-    "brseek": [
-        lambda t: [stem_term(w) for w in words(t)],
-        lambda t: [p for w in words(t) for p in pieces(w)],
-    ],
+Ranker = Callable[[str], list[int]]
+
+
+def bm25(texts: Sequence[str], terms: Callable[[str], list[str]]) -> Ranker:
+    view = View()
+    for text in texts:
+        view.add(terms(text))
+
+    def rank(query: str) -> list[int]:
+        scores = view.scores(Counter(terms(query)))
+        return heapq.nsmallest(100, scores, key=lambda d: (-scores[d], d))
+
+    return rank
+
+
+def brseek(texts: Sequence[str]) -> Ranker:
+    index = Index(Document(str(i), text) for i, text in enumerate(texts))
+    return lambda query: [int(hit.document.id) for hit in index.search(query, 100)]
+
+
+SYSTEMS: dict[str, Callable[[Sequence[str]], Ranker]] = {
+    "BM25, plain words": lambda texts: bm25(texts, lambda t: WORD.findall(t.lower())),
+    "BM25, Snowball stems": lambda texts: bm25(texts, lambda t: [stem_term(w) for w in words(t)]),
+    "brseek": brseek,
 }
 Judged = dict[str, dict[str, float]]
 
@@ -96,21 +114,11 @@ def evaluate(collection: str) -> None:
     print("| system | nDCG@10 | recall@100 | nDCG@10 difference to Snowball |\n|---|---|---|---|")
     results: dict[str, list[float]] = {}
     recalls: dict[str, float] = {}
-    for system, analyzers in SYSTEMS.items():
-        views = []
-        for analyzer in analyzers:
-            view = _View()
-            for text in texts:
-                view.add(analyzer(text))
-            views.append((view, analyzer))
+    for system, build in SYSTEMS.items():
+        rank = build(texts)
         found, recall = [], 0.0
         for query, text in queries.items():
-            total: dict[int, float] = {}
-            for view, analyzer in views:
-                for d, s in view.scores(analyzer(text)).items():
-                    total[d] = total.get(d, 0.0) + s
-            best = heapq.nsmallest(100, total, key=lambda d: (-total[d], d))
-            ranked = [ids[d] for d in best]
+            ranked = [ids[d] for d in rank(text)]
             found.append(ndcg(ranked, judged[query]))
             recall += sum(d in judged[query] for d in ranked) / len(judged[query])
         results[system], recalls[system] = found, recall / len(queries)
