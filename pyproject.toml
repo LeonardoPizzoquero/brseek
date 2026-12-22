@@ -1,6 +1,6 @@
 [project]
 name = "brseek"
-version = "0.2.0"
+version = "0.2.1"
 description = "BM25 search for Brazilian Portuguese: stems plus pieces of words, no model and no dependencies. Library, CLI and MCP server."
 readme = "README.md"
 license = "MIT"
