@@ -63,7 +63,7 @@ desenvolvimento).
 ## Instalação
 
 ```bash
-pip install "brseek[mcp] @ git+https://github.com/LeonardoPizzoquero/brseek"
+pip install "brseek[mcp]"
 ```
 
 ## Linha de comando
