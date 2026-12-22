@@ -2,13 +2,14 @@
 
     pip install pyarrow
     python benchmarks/run.py                 # the development collections
-    python benchmarks/run.py --final         # Quati and the other half of JurisTCU
+    python benchmarks/run.py --final         # Quati and the other half of JurisTCU, where 0.1 failed
 
 The collections come from MTEB-BR (https://huggingface.co/MTEB-BR) and are downloaded to .data/,
 never committed. The references use the BM25 code and parameters of brseek, with other terms.
 
-Development collections were used to choose the method. The final ones were not: see the README
-for when each was measured. JurisTCU is split in two by query, with the CRC-32 of the query id.
+All of them were used to choose the method of brseek 0.2: benchmarks/confirm.py has the collections
+that were not. The README tells when each one was measured. JurisTCU is split in two by query, with
+the CRC-32 of the query id.
 """
 
 from __future__ import annotations
@@ -108,8 +109,9 @@ def interval(differences: Sequence[float], rounds: int = 2000) -> tuple[float, f
     return means[int(rounds * 0.025)], means[int(rounds * 0.975)]
 
 
-def evaluate(collection: str) -> None:
-    ids, texts, queries, judged = load(collection)
+def evaluate(
+    collection: str, ids: list[str], texts: list[str], queries: dict[str, str], judged: Judged
+) -> None:
     print(f"\n{collection}: {len(ids):,} documents, {len(queries)} queries\n")
     print("| system | nDCG@10 | recall@100 | nDCG@10 difference to Snowball |\n|---|---|---|---|")
     results: dict[str, list[float]] = {}
@@ -136,11 +138,11 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("collections", nargs="*", help=f"from {', '.join((*DEV, *FINAL))}")
-    parser.add_argument("--final", action="store_true", help="the collections kept for the final test")
+    parser.add_argument("--final", action="store_true", help="the collections kept for the final test of 0.1")
     args = parser.parse_args()
     for collection in args.collections or (FINAL if args.final else DEV):
         started = time.perf_counter()
-        evaluate(collection)
+        evaluate(collection, *load(collection))
         print(f"\n{time.perf_counter() - started:.0f}s", file=sys.stderr)
 
 

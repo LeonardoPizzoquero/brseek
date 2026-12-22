@@ -1,0 +1,20 @@
+# brseek
+
+> Keyword search (BM25) for Brazilian Portuguese, with no model and no dependencies. Handles inflections, accents, compounds and typos, looks at the best passage of long documents, and says which words of the query matched. Use it alone, or as the keyword half of a hybrid RAG search.
+
+## Use
+
+- MCP: `brseek mcp` (stdio). Tools: `search_files(query, paths, k?)` over .txt, .md, .csv, .jsonl files, folders or one saved .brseek index; `search_texts(query, texts, k?)` over texts you already have.
+- CLI: `brseek search "cancelar compras" docs/ [-k 5] [--json]`; `brseek index docs/ -o docs.brseek`, then search `docs.brseek`.
+- Python: `from brseek import Document, Index`; `Index.from_texts(texts).search(query, k)` gives `Hit(document, score, matched, similar)`; `index.save(path)`, `Index.load(path)`.
+
+## Tips for agents
+
+- Write the query in plain Portuguese with the important words. Synonyms are not handled ("carro" does not find "automóvel"): if nothing fits, search again with other words.
+- `matched` lists the query words found in any inflection; `similar` lists the ones that only share pieces. A first result with only `similar` words is a weak one.
+- Scores order the results of one search. Do not compare them between searches or use a fixed threshold.
+- For a hybrid search, fuse by rank (for example reciprocal rank fusion), not by score.
+
+## Docs
+
+- [README](README.md)

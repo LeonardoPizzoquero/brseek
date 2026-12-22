@@ -46,6 +46,30 @@ the failed queries ended up. It never quotes a query or a document.
 - **holdout** (hidden; a human runs `evolab validate`): other collections, judged by people, some with
   much longer documents. Rules fitted to one collection above will not survive it.
 
+## Results of round 1 (Claude Opus 5.6, high effort, 60 generations, about 50 minutes)
+
+The rule was written before the run: the best dev candidate, once, against brseek 0.1 and BM25 with
+Snowball stems; accepted if its mean beats both and the 95% interval of the difference to Snowball on
+Ulysses-RFCorpus is above zero. **Accepted.** nDCG@10:
+
+| | dev, 6 collections | Ulysses-RFCorpus sample (15,000 bills, 646 queries) | normas-tcu (14,469 documents, 46 queries) |
+|---|---|---|---|
+| BM25, Snowball stems | 0.5491 | 0.7122 | 0.3514 |
+| brseek 0.1 (baseline) | 0.5652 | 0.7265 | 0.3825 |
+| **candidate #56** | **0.5865** | **0.7520** | **0.4228** |
+
+Difference of #56 to Snowball: +0.040 (+0.030 to +0.050) on Ulysses, +0.071 (+0.030 to +0.122) on
+normas-tcu. This holdout is now spent: the next round needs another one.
+
+#56 is in [`examples/evolab/round1_best.py`](../../examples/evolab/round1_best.py): about 1,000 lines and a
+dozen ideas. Turned off one by one, on dev, no single part is worth more than 0.004, because they
+overlap. Five simple ones keep 0.5822 (80% of the gain) and became brseek 0.2: best passage, place of
+the words, less weight for words used only to ask, more for names, and light feedback. Left out:
+latent topics, word associations, votes between documents, cosine, related stems.
+
+Since the rewrite is another program, it had its own one-shot test, on WebFAQ and MLDR
+(`benchmarks/confirm.py`): +0.021 (+0.012 to +0.031) and +0.032 (+0.019 to +0.046) over Snowball.
+
 ## What is known so far
 
 - brseek 0.1 (stems + 5-letter pieces) beat BM25 with Snowball stems on five development collections,
